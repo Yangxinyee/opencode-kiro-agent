@@ -1,0 +1,15 @@
+node_modules/
+.DS_Store
+# test run output
+test/e2e*/*.json
+!test/e2e*/opencode.jsonc
+test/e2e*/*.err
+test/e2e*/*.out
+test/e2e*/a.txt
+test/e2e*/b.txt
+test/e2e*/answer.txt
+test/e2e/notes.txt
+test/e2e-trust/escaped.txt
+test/e2e/api-work/
+test/e2e/serve.log
+test/e2e/__pycache__/

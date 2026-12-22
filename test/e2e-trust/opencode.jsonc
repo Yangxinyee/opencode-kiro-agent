@@ -1,0 +1,6 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["../.."],
+  "providers": { "kiro-agent": { "settings": { "apiKey": "{env:KIRO_API_KEY}" } } },
+  "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }]
+}

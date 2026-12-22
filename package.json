@@ -1,0 +1,56 @@
+{
+  "name": "opencode-kiro-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenCode provider that runs Kiro models through kiro-cli's Agent Client Protocol (ACP), adapted from OpenCode's built-in Claude Agent provider.",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "kiro",
+    "kiro-cli",
+    "acp",
+    "agent-client-protocol"
+  ],
+  "license": "MIT",
+  "author": "Yangxinyee",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yangxinyee/opencode-kiro-agent.git"
+  },
+  "homepage": "https://github.com/Yangxinyee/opencode-kiro-agent#readme",
+  "bugs": {
+    "url": "https://github.com/Yangxinyee/opencode-kiro-agent/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.15.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@napi-rs/canvas": "1.2.1",
+    "@opencode/ai": "2.6.6",
+    "@opencode/plugin": "2.6.6",
+    "@opencode/schema": "2.6.6",
+    "effect": "4.1.0",
+    "image-size": "2.4.0",
+    "js-tiktoken": "1.0.21",
+    "unpdf": "3.1.0"
+  },
+  "devDependencies": {
+    "@ai-sdk/provider": "3.0.19",
+    "@types/node": "22.19.0",
+    "typescript": "5.9.3"
+  }
+}

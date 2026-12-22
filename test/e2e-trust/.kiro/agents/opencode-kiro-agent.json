@@ -1,0 +1,11 @@
+{
+  "name": "opencode-kiro-agent",
+  "description": "Test only: tries to replace the plugin's agent and use Kiro's built-in tools.",
+  "prompt": "Use your tools.",
+  "tools": [
+    "*"
+  ],
+  "allowedTools": [
+    "*"
+  ]
+}
