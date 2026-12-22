@@ -1,13 +1,7 @@
 MIT License
 
 Copyright (c) 2026 Yangxinyee
-
-Most files in src/ are adapted from the Claude Agent provider in OpenCode
-(https://github.com/anomalyco/opencode, packages/core/src/plugin/provider/claude-agent,
-release v2.6.6, tag commit bd15a6c2; copied from dev commit b7df6670, where those files
-are identical), which carries this notice:
-
-    Copyright (c) 2025 opencode
+Copyright (c) 2025 opencode
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

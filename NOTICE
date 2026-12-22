@@ -1,0 +1,6 @@
+Most files in src/ are adapted from the Claude Agent provider in OpenCode
+(https://github.com/anomalyco/opencode, packages/core/src/plugin/provider/claude-agent),
+release v2.6.6, tag commit bd15a6c2. They were copied from dev commit b7df6670, where
+those files are identical.
+
+OpenCode is MIT licensed, Copyright (c) 2025 opencode. See LICENSE.

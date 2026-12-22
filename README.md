@@ -72,4 +72,4 @@ The regressions use real Kiro and your kiro-cli sign-in, and cost credits. They 
 
 ## License
 
-MIT. Most of `src/` is adapted from OpenCode (MIT); see [LICENSE](LICENSE).
+MIT. Most of `src/` is adapted from OpenCode (MIT); see [NOTICE](NOTICE).
