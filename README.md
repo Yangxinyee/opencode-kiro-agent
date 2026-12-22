@@ -1,8 +1,21 @@
+<p align="center">
+  <a href="https://github.com/Yangxinyee/opencode-kiro-agent"><img alt="opencode-kiro-agent: Kiro models in OpenCode, through the official kiro-cli" src="https://raw.githubusercontent.com/Yangxinyee/opencode-kiro-agent/main/.github/assets/banner.webp" width="100%" /></a>
+</p>
+<p align="center">
+  <a href="https://www.npmjs.com/package/opencode-kiro-agent"><img alt="npm version" src="https://img.shields.io/npm/v/opencode-kiro-agent?style=flat-square&logo=npm&color=CB3837" /></a>
+  <a href="https://github.com/Yangxinyee/opencode-kiro-agent/actions"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Yangxinyee/opencode-kiro-agent/typecheck.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" /></a>
+  <a href="https://opencode.ai"><img alt="OpenCode 2.6" src="https://img.shields.io/badge/OpenCode-2.6-1f1f1f?style=flat-square" /></a>
+  <a href="https://kiro.dev/docs/cli/"><img alt="kiro-cli 3.13 or later" src="https://img.shields.io/badge/kiro--cli-3.13%2B-8b5cf6?style=flat-square" /></a>
+  <a href="https://github.com/Yangxinyee/opencode-kiro-agent/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" /></a>
+</p>
+
 # opencode-kiro-agent
 
 Use [Kiro](https://kiro.dev) models in [OpenCode](https://opencode.ai). The plugin drives the official `kiro-cli acp`: Kiro runs the model on your Kiro plan, and OpenCode keeps its own tools, permissions, subagents and compaction.
 
 It is OpenCode's built-in Claude Agent provider (OpenCode v2.6.6) adapted to Kiro. Design notes: [docs/DESIGN.md](docs/DESIGN.md).
+
+> This is an unofficial project. It is not built by the OpenCode team and is not affiliated with them. It is also not an official Kiro or AWS product.
 
 ## Requirements
 
