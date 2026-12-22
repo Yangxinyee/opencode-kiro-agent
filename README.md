@@ -8,7 +8,6 @@ It is OpenCode's built-in Claude Agent provider (OpenCode v2.6.6) adapted to Kir
 
 - OpenCode 2.6
 - kiro-cli 3.13 or later (`curl -fsSL https://cli.kiro.dev/install | bash`)
-- Node.js 22.19 or later
 
 ## Install
 
@@ -65,7 +64,7 @@ test/e2e/run-e2e.sh         # CLI cases on private OpenCode servers
 test/e2e/run-api-tests.sh   # cancel, permissions, images and PDFs, steering, parallel chats, resume, deletion
 ```
 
-The regressions use real Kiro and your kiro-cli sign-in, and cost credits. They need zsh, `timeout`, `pgrep`, the `opencode` CLI, Python 3 and PyMuPDF. They run on private OpenCode servers and do not change your config. When done they delete **all** OpenCode and Kiro sessions in the `test/` folders, so do not use those folders for your own chats.
+The regressions use real Kiro and your kiro-cli sign-in, and cost credits. They need Node.js 22.19 or later, `npm install`, zsh, `timeout`, `pgrep`, the `opencode` CLI, Python 3 and PyMuPDF. They run on private OpenCode servers and do not change your config. When done they delete **all** OpenCode and Kiro sessions in the `test/` folders, so do not use those folders for your own chats.
 
 ## License
 
