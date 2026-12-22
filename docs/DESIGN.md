@@ -64,7 +64,7 @@ Code map (`src/`):
 
 ## 4. kiro-cli 3.13 behavior that matters
 
-- `session/load` of an unknown ID does not fail. Kiro creates an empty session with that ID. A real session replays its history before the load response and an empty one replays nothing, so the plugin counts replayed updates to tell them apart.
+- By default, `session/load` of an unknown ID does not fail: Kiro creates an empty session with that ID. The plugin sends `_meta.kiro.requireExisting: true`, which makes Kiro return a "not found" error instead. As a fallback it also counts replayed updates, since a session with content replays its history before the load response and an empty one replays nothing.
 - Replayed updates arrive before the load response and carry `_meta.kiro.replay: true`. The SDK's router drops them, so the plugin reads the context measure from them in its client-level `session/update` handler.
 - Kiro's MCP client almost always drops PDF resources in tool results. PDFs sent in the prompt are read natively (about 2.3k tokens per page, scanned pages included).
 - Kiro keeps at most 100 images per request, across the whole conversation. Beyond that it drops the oldest, without an error.

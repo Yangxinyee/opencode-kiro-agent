@@ -198,7 +198,12 @@ export async function start(options: KiroQueryOptions.Options) {
     added = options.tools.reduce((total, tool) => total + count(JSON.stringify(tool)), 0)
     if (options.resume) {
       // claude-agent resumes Claude Code's transcript; Kiro restores its own session the same way.
-      const loaded = await agent.request("session/load", { sessionId: options.resume, ...params }).catch((error) => {
+      // Without requireExisting, Kiro answers a load of a session it does not have with a new, empty one.
+      const loaded = await agent.request("session/load", {
+        ...params,
+        sessionId: options.resume,
+        _meta: { kiro: { ...kiro, requireExisting: true } },
+      }).catch((error) => {
         // A session Kiro no longer has gets a new one, and sessions.ts replays the history into it. Other errors
         // (sign-in, network) are reported as they are, so the record survives for the next try.
         if (!missing(error, options.resume!)) throw error
@@ -210,9 +215,8 @@ export async function start(options: KiroQueryOptions.Options) {
         active = (agent as unknown as { attachSession(response: ACP.NewSessionResponse): ACP.ActiveSession }).attachSession(
           { ...(loaded ?? {}), sessionId: options.resume },
         )
-        // Kiro answers a load of a session it does not have by creating an empty one under that ID (kiro-cli 3.13).
-        // A real session replays its history before the answer, so nothing replayed means nothing to resume: this
-        // empty session is used as a new one and sessions.ts sends it the whole history.
+        // A session with content replays its history before the answer. Nothing replayed means it is empty, or that
+        // this kiro-cli ignored requireExisting: it is used as a new session and sessions.ts sends it the whole history.
         if (replays === 0) resumeFailed = true
         restored = !resumeFailed
         instructions = resumeFailed ? undefined : options.instructions
@@ -774,11 +778,12 @@ function turnCredits(meta: Record<string, unknown> | null | undefined) {
   return total
 }
 
-// ACP's sessionNotFound (-32002 with data.sessionId naming the session). Anything else is a real error: treating it as
-// missing would start a new Kiro session, and the old one is then deleted (sessions.ts). kiro-cli 3.13 does not send
-// this (see the empty-load check in startup), but an agent following ACP may.
+// kiro-cli 3.13 answers -32000 with this message; ACP's own sessionNotFound is -32002 with data.sessionId. Anything else
+// is a real error (-32000 has other uses too): treating it as missing would start a new Kiro session, and the old one is
+// then deleted (sessions.ts).
 function missing(error: unknown, sessionID: string) {
-  const { code, data } = (error ?? {}) as { code?: unknown; data?: unknown }
+  const { code, data, message } = (error ?? {}) as { code?: unknown; data?: unknown; message?: unknown }
+  if (code === -32000 && message === `Session '${sessionID}' not found`) return true
   return code === -32002 && (data as { sessionId?: unknown } | undefined)?.sessionId === sessionID
 }
 

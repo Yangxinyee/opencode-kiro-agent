@@ -11,6 +11,7 @@ T8 token estimates and tok/s timing
 T9 deleting a chat deletes its Kiro session
 T10 a 120-page PDF as a tool result, including a scanned page
 T11 the same PDF attached to the prompt (Kiro reads it natively)
+T12 the Kiro session is deleted from outside; the next turn replays the history
 """
 import json, os, struct, subprocess, sys, threading, time, zlib
 
@@ -246,6 +247,22 @@ def main():
     ok, reply = ask(s, "What was the code word? Reply with it only.")
     check("T7 resumed turn remembers", ok and "ORCHID-58" in reply, reply[:200])
     check("T7 no new Kiro session after the restart", kiro_sessions() == kiro_before, f"{len(kiro_before)} -> {len(kiro_sessions())}")
+
+    # T12 the Kiro session is gone after a restart: the next turn replays the history into a new one
+    others = kiro_sessions()
+    s = api.create(WORK, permissions=allow_all)["data"]["id"]
+    existing = api.acp_pids()
+    ok, reply = ask(s, "Remember the code word TULIP-26. Reply OK.")
+    for pid in api.acp_pids() - existing:
+        subprocess.run(["kill", "-9", pid])
+    time.sleep(2)
+    lost = kiro_sessions() - others
+    for kiro_id in lost:
+        subprocess.run(["kiro-cli", "chat", "--delete-session", kiro_id], cwd=WORK, capture_output=True)
+    check("T12 Kiro session deleted", len(lost) >= 1 and not (lost & kiro_sessions()), str(lost))
+    ok, reply = ask(s, "What was the code word? Reply with it only.")
+    check("T12 history replayed into a new session", ok and "TULIP-26" in reply, reply[:200])
+    check("T12 lost session was not recreated", not (lost & kiro_sessions()), str(lost & kiro_sessions()))
 
     # T8 token estimates and output speed
     steps = [m for m in api.messages(s)["data"] if m.get("type") == "assistant"]

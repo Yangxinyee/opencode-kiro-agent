@@ -64,7 +64,7 @@ Kiro 的一轮对应 OpenCode 的多步：
 
 ## 4. 重要的 kiro-cli 3.13 行为
 
-- 对未知 ID 执行 `session/load` 不会失败，Kiro 会用这个 ID 新建一个空会话。真实会话在 load 响应之前会重放历史，空会话一条都不重放，插件靠统计重放条数区分两者。
+- 默认情况下，对未知 ID 执行 `session/load` 不会失败，Kiro 会用这个 ID 新建一个空会话。插件会带上 `_meta.kiro.requireExisting: true`，让 Kiro 改为返回"not found"错误。作为后备，插件还会统计重放条数：有内容的会话在 load 响应之前会重放历史，空会话一条都不重放。
 - 重放的更新在 load 响应之前到达，带 `_meta.kiro.replay: true`。SDK 的路由器会丢掉它们，所以插件在客户端级的 `session/update` 处理函数里读取其中的上下文实测值。
 - Kiro 的 MCP 客户端几乎总是丢掉工具结果里的 PDF resource。prompt 里的 PDF 能原生读取（约 2.3k token/页，扫描页也能读）。
 - Kiro 每个请求最多保留 100 张图片，整段对话都算在内，超出时丢掉最早的，不报错。
