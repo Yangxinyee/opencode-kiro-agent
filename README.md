@@ -13,7 +13,7 @@ It is OpenCode's built-in Claude Agent provider (OpenCode v2.6.6) adapted to Kir
 ## Install
 
 ```bash
-opencode plugin add github:Yangxinyee/opencode-kiro-agent
+opencode plugin add opencode-kiro-agent
 ```
 
 This adds the plugin to your global OpenCode config. Run it on every machine where OpenCode runs, including SSH hosts. `opencode plugin update` installs newer versions.
