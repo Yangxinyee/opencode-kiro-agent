@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto"
 import type { LanguageModelV3FunctionTool } from "@ai-sdk/provider"
 import type { CallToolResult, Tool } from "@modelcontextprotocol/server"
 import { ToolNames } from "./names.js"
+import { ToolPages } from "./pages.js"
 import { ToolPDF } from "./pdf.js"
 import type { PendingTools } from "./pending.js"
 
@@ -33,6 +34,8 @@ export async function make(
     readonly sent: (content: CallToolResult["content"]) => void
     // The model's context window, which sets how many PDF pages get an image
     readonly contextWindow: () => number | undefined
+    // Kiro is reading on in a long result, without OpenCode
+    readonly paged: () => void
   },
 ): Promise<Handle> {
   // Loaded on first use, so opencode starts without loading the MCP SDK.
@@ -46,19 +49,25 @@ export async function make(
       annotations: { readOnlyHint: false },
     }),
   )
+  const pages = ToolPages.make()
   const factory = () => {
     const server = new Server({ name: NAME, version: "1.0.0" }, { capabilities: { tools: {} } })
-    server.setRequestHandler("tools/list", async () => ({ tools: definitions }))
+    server.setRequestHandler("tools/list", async () => ({ tools: [...definitions, ToolPages.TOOL] }))
     server.setRequestHandler("tools/call", async (request): Promise<CallToolResult> => {
+      if (request.params.name === ToolPages.TOOL.name) {
+        hooks.paged()
+        const result = pages.read(request.params.arguments)
+        hooks.sent(result.content)
+        return result
+      }
       const name = ToolNames.PREFIX + request.params.name
       if (!ToolNames.original(name, tools)) throw new Error(`Kiro called an unregistered OpenCode tool: ${name}`)
       hooks.called(name, request.params.arguments)
       // Takes the ID the permission request set, before anything else can run.
       const result = await pending.call(name)
-      const content = await ToolPDF.expand(
-        [...result.content, ...(hooks.steer() ?? [])],
-        ToolPDF.imageBudget(hooks.contextWindow()),
-      )
+      const steering = hooks.steer() ?? []
+      const images = ToolPDF.imageBudget(hooks.contextWindow())
+      const content = pages.first(await ToolPDF.expand(result.content, images), await ToolPDF.expand(steering, images))
       hooks.sent(content)
       return { ...result, content }
     })

@@ -11,6 +11,7 @@ import { spawn } from "node:child_process"
 import { Readable, Writable } from "node:stream"
 import type { ConvertToKiroMessage } from "../language-model/convert-to-kiro-message.js"
 import { ToolNames } from "../tools/names.js"
+import { ToolPages } from "../tools/pages.js"
 import { ToolServer } from "../tools/server.js"
 import type { KiroMessages } from "./messages.js"
 import type { KiroProbe } from "./probe.js"
@@ -145,6 +146,8 @@ export async function start(options: KiroQueryOptions.Options) {
               added += mcpTokens(content)
             },
             contextWindow: () => window,
+            // What Kiro writes next is a new block, not the end of the sentence before the call.
+            paged: () => closeBlock(),
             steer: () => {
               const current = turn
               if (!current || current.steering.length === 0) return undefined
@@ -178,7 +181,7 @@ export async function start(options: KiroQueryOptions.Options) {
     const init: ACP.InitializeResponse = await agent.request("initialize", {
       protocolVersion: sdk.PROTOCOL_VERSION,
       clientCapabilities: KiroQueryOptions.clientCapabilities(options.tools),
-      clientInfo: { name: "opencode-kiro-agent", version: "0.1.0" },
+      clientInfo: { name: "opencode-kiro-agent", version: "0.1.1" },
     })
     const capabilities = init.agentCapabilities as
       | { mcpCapabilities?: { http?: boolean }; sessionCapabilities?: { delete?: unknown } }
@@ -196,6 +199,7 @@ export async function start(options: KiroQueryOptions.Options) {
       _meta: { kiro },
     }
     added = options.tools.reduce((total, tool) => total + count(JSON.stringify(tool)), 0)
+    if (tools) added += count(JSON.stringify(ToolPages.TOOL))
     if (options.resume) {
       // claude-agent resumes Claude Code's transcript; Kiro restores its own session the same way.
       // Without requireExisting, Kiro answers a load of a session it does not have with a new, empty one.
@@ -561,10 +565,13 @@ export async function start(options: KiroQueryOptions.Options) {
     if (identity !== undefined && identity !== ToolServer.NAME) return reject()
     const title = request.toolCall.title ?? call?.title ?? ""
     const name = title.startsWith(TOOL_TITLE) ? ToolNames.PREFIX + title.slice(TOOL_TITLE.length) : undefined
-    if (!name || !ToolNames.original(name, options.tools)) return reject()
     // Always a one-time grant: every call must come back here so the tool server can match it.
     const allow = request.options.find((item) => item.kind === "allow_once")
     if (!allow) return reject()
+    // Not an OpenCode tool: it only shows more of a result OpenCode already gave (pages.ts), so nothing is reserved.
+    if (name === ToolNames.PREFIX + ToolPages.TOOL.name)
+      return { outcome: { outcome: "selected", optionId: allow.optionId } }
+    if (!name || !ToolNames.original(name, options.tools)) return reject()
     // Name and arguments are the only link to the MCP request (no shared ID), so a call without arguments is refused.
     const input = request.toolCall.rawInput ?? call?.input
     if (input === undefined) return reject()

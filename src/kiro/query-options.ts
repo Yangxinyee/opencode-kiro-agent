@@ -11,6 +11,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { ToolNames } from "../tools/names.js"
+import { ToolPages } from "../tools/pages.js"
 import type { PendingTools } from "../tools/pending.js"
 import { ToolServer } from "../tools/server.js"
 import type { KiroIO } from "./io.js"
@@ -79,7 +80,7 @@ export function clientCapabilities(tools: readonly LanguageModelV3FunctionTool[]
         settings: {
           toolSearch: {
             enabled: false,
-            neverDefer: tools.map((tool) => `${ToolServer.NAME}::${ToolNames.short(tool.name)}`),
+            neverDefer: [...tools.map((tool) => ToolNames.short(tool.name)), ToolPages.TOOL.name].map((name) => `${ToolServer.NAME}::${name}`),
           },
         },
       },

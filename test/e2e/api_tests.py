@@ -12,8 +12,9 @@ T9 deleting a chat deletes its Kiro session
 T10 a 120-page PDF as a tool result, including a scanned page
 T11 the same PDF attached to the prompt (Kiro reads it natively)
 T12 the Kiro session is deleted from outside; the next turn replays the history
+T13 tool results over Kiro's 30,000-character limit: a text file and a PDF, read in pages
 """
-import json, os, struct, subprocess, sys, threading, time, zlib
+import json, os, random, struct, subprocess, sys, threading, time, zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import api
@@ -129,6 +130,34 @@ def big_pdf(path):
         else:
             page.insert_text((72, 120), f"Page {n}. The code on this page is {code}.", fontsize=16)
     doc.save(path)
+
+
+WORDS = "alpha bravo cargo delta ember fable grove harbor inlet jungle kettle lagoon meadow nectar orbit".split()
+
+
+def long_log(path):
+    """About 45,000 characters with ten random codes spread over it."""
+    codes = [f"CODE-{n}" for n in random.sample(range(10000, 99999), 10)]
+    lines = [f"line {n}: " + " ".join(random.choices(WORDS, k=11)) for n in range(1, 561)]
+    for i, code in enumerate(codes):
+        lines[28 + i * 56] = f"line {29 + i * 56}: marker {code}"
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    return codes
+
+
+def long_pdf(path):
+    """40 pages full of text, about 110,000 characters, with a random code on some pages. Needs PyMuPDF."""
+    import fitz
+    doc, codes = fitz.open(), {}
+    for n in range(1, 41):
+        lines = [" ".join(random.choices(WORDS, k=12)) for _ in range(38)]
+        if n in (3, 18, 33):
+            codes[n] = f"CODE-{random.randint(10000, 99999)}"
+            lines[20] = f"The marker on this page is {codes[n]}."
+        doc.new_page().insert_text((50, 60), "\n".join(lines), fontsize=9)
+    doc.save(path)
+    return codes
 
 
 def big_pdf_ok(reply):
@@ -299,6 +328,17 @@ def main():
     wait_idle(s, before, timeout=420)
     reply = last_reply(s)
     check("T11 long PDF attachment: all four pages read (incl. scanned page 95)", big_pdf_ok(reply), reply[:300])
+
+    # T13 results over Kiro's size limit reach it in pages
+    log_codes = long_log(os.path.join(WORK, "long.log"))
+    pdf_codes = long_pdf(os.path.join(WORK, "long.pdf"))
+    s = api.create(WORK, permissions=allow_all)["data"]["id"]
+    ok, reply = ask(s, "Read long.log with the read tool, once. List every CODE-xxxxx marker in it, and nothing else.", timeout=300)
+    check("T13 long text result: all ten codes read", ok and all(c in reply for c in log_codes), reply[:300])
+    check("T13 paging stays out of OpenCode", tools_used(s) == [("read", "completed")], str(tools_used(s)))
+    s = api.create(WORK, permissions=allow_all)["data"]["id"]
+    ok, reply = ask(s, "Read long.pdf with the read tool. What is the CODE-xxxxx marker on PDF page 33? Reply with it only.", timeout=300)
+    check("T13 long text PDF: code deep in the document read", ok and pdf_codes[33] in reply, reply[:300])
 
     passed = sum(1 for _, ok in results if ok)
     print(f"passed={passed} failed={len(results) - passed}")

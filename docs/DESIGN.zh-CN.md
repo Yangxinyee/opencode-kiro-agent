@@ -39,7 +39,7 @@ Kiro 的一轮对应 OpenCode 的多步：
 | `kiro/session.ts` | 一个 `kiro-cli acp` 进程：ACP 客户端、权限策略、取消、ACP 更新 → 消息 |
 | `kiro/query-options.ts`、`kiro/probe.ts`、`kiro/status.ts`、`kiro/io.ts` | agent 配置和启动参数、`whoami` / `--list-models` 探测和状态、其他 `kiro-cli` 命令 |
 | `kiro/tokens.ts`、`kiro/messages.ts` | token 估算；模板代码读取的消息形状 |
-| `tools/server.ts`、`tools/pending.ts`、`tools/pdf.ts` | MCP 工具服务器、挂起的工具调用、PDF 转换 |
+| `tools/server.ts`、`tools/pending.ts`、`tools/pdf.ts`、`tools/pages.ts` | MCP 工具服务器、挂起的工具调用、PDF 转换、长结果分页 |
 | `language-model/*`、`sync/*` | `doStream` 和流转换；历史同步和 checkpoint（来自模板） |
 
 ## 3. 设计决定
@@ -59,6 +59,7 @@ Kiro 的一轮对应 OpenCode 的多步：
 | 照 OpenCode 的 litellm provider，在 `config.updated` 和 `provider.updated` 时重新检查登录和模型列表 | OpenCode 在插件启动之后才应用 provider 设置（包括 `apiKey`），所以只用 API key 时，第一次启动可能还列不出模型 |
 | 本地估算 token：Kiro 最新的上下文实测值加上之后本地计数的内容。Claude 模型用 `cl100k_base × 1.611`，其他用 `o200k_base`；图片按近似的像素规则 | Kiro 只报告上下文用量和 credits，不报 token |
 | 转换工具结果里的 PDF：每页提取文字（最多 600 页），页面图片（长边 1024 px）名额为上下文窗口 / 10,000（20–100），扫描页优先 | Kiro 的 MCP 客户端会丢掉 PDF resource。在 Kiro 的图片上限内尽量接近 Claude API 的"文字加图片"处理 |
+| 工具结果超过 Kiro 的 30,000 字符上限时，拆成每页约 26,000 字符。Kiro 先收到第一页和一条说明，再用插件自己的 `read_result_page` 工具读其余页，这个调用不经过 OpenCode。每个进程在内存里保留最近 8 个长结果；重启后会让模型重新运行原来的工具 | 否则 Kiro 只留开头和结尾各 500 字符。原来的工具已经由 OpenCode 允许并执行，读同一结果的其余部分不需要新的权限 |
 | 删除不再需要的 Kiro 会话：辅助会话、OpenCode 删除的会话、历史变化后被替换的会话。已删除聊天的会话删除失败时进 `orphans` 队列，在启动时和每次正常回合后重试；被替换的会话留在该聊天的记录里，直到删掉；辅助会话只尝试一次 | Kiro 会一直保留会话直到被删除；离线或未登录时删除可能失败 |
 | OpenCode 指令放在 Kiro 会话首条 prompt 前的 `<system-instructions>` 里，只在变化时重发 | Kiro 的系统提示不能替换，agent 文件又是所有会话共用的 |
 
@@ -67,6 +68,7 @@ Kiro 的一轮对应 OpenCode 的多步：
 - 默认情况下，对未知 ID 执行 `session/load` 不会失败，Kiro 会用这个 ID 新建一个空会话。插件会带上 `_meta.kiro.requireExisting: true`，让 Kiro 改为返回"not found"错误。作为后备，插件还会统计重放条数：有内容的会话在 load 响应之前会重放历史，空会话一条都不重放。
 - 重放的更新在 load 响应之前到达，带 `_meta.kiro.replay: true`。SDK 的路由器会丢掉它们，所以插件在客户端级的 `session/update` 处理函数里读取其中的上下文实测值。
 - Kiro 的 MCP 客户端几乎总是丢掉工具结果里的 PDF resource。prompt 里的 PDF 能原生读取（约 2.3k token/页，扫描页也能读）。
+- 工具结果的文字达到 30,000 字符（所有 block 合计）时，模型只能看到开头和结尾各 500 字符，全文由 Kiro 存到 `~/.kiro/sessions/` 下。拆成多个 block、作为 resource 嵌入，或在 `_meta` 里声明大小，都不能改变这一点。
 - Kiro 每个请求最多保留 100 张图片，整段对话都算在内，超出时丢掉最早的，不报错。
 - Kiro 大约每 400 毫秒成批发送一次文字。
 - `kiro-cli chat --delete-session` 删除不存在的会话时输出 `chat session <id> not found` 并以非 0 退出；未登录时输出的是 "Not logged in"。
@@ -110,8 +112,8 @@ Kiro 的一轮对应 OpenCode 的多步：
 
 ## 8. 测试
 
-`test/e2e/run-e2e.sh` 用 `opencode run --standalone` 在真实 Kiro 上运行，覆盖纯文本回复、读写工具、一轮多个工具、在新进程里继续、被 OpenCode 权限规则禁止的工具、effort variant、试图替换插件 Kiro agent 的项目，以及进程清理。`test/e2e/run-api-tests.sh` 通过 HTTP 驱动私有的 `opencode serve`，覆盖回复中途取消和权限确认时取消、延迟批准、图片和 PDF 工具结果、120 页 PDF 分别作为工具结果和附件、工具等待时追加消息、并行会话、崩溃后恢复、token 和 tok/s 元数据、删除会话。两套测试结束时都会删除测试目录里的全部 OpenCode 会话和 Kiro 会话。
+`test/e2e/run-e2e.sh` 用 `opencode run --standalone` 在真实 Kiro 上运行，覆盖纯文本回复、读写工具、一轮多个工具、在新进程里继续、被 OpenCode 权限规则禁止的工具、effort variant、试图替换插件 Kiro agent 的项目，以及进程清理。`test/e2e/run-api-tests.sh` 通过 HTTP 驱动私有的 `opencode serve`，覆盖回复中途取消和权限确认时取消、延迟批准、图片和 PDF 工具结果、120 页 PDF 分别作为工具结果和附件、工具等待时追加消息、并行会话、崩溃后恢复、token 和 tok/s 元数据、删除会话、超过 Kiro 上限的工具结果。两套测试结束时都会删除测试目录里的全部 OpenCode 会话和 Kiro 会话。
 
 ## 9. 来源
 
-`src/` 的大部分复制自 OpenCode v2.6.6 的 Claude Agent provider（https://github.com/anomalyco/opencode 中的 `packages/core/src/plugin/provider/claude-agent/`；文件复制自 dev 分支 commit b7df6670，这些文件与发布版一致）。每个复制的文件在文件头注明来源；不同之处见第 3 节。只有 Kiro 需要的胶水放在单独的文件里：`kiro/messages.ts`（模板期望的消息形状）、`kiro/session.ts` 中的 ACP 处理、`kiro/tokens.ts` 和 `tools/pdf.ts`。
+`src/` 的大部分复制自 OpenCode v2.6.6 的 Claude Agent provider（https://github.com/anomalyco/opencode 中的 `packages/core/src/plugin/provider/claude-agent/`；文件复制自 dev 分支 commit b7df6670，这些文件与发布版一致）。每个复制的文件在文件头注明来源；不同之处见第 3 节。只有 Kiro 需要的胶水放在单独的文件里：`kiro/messages.ts`（模板期望的消息形状）、`kiro/session.ts` 中的 ACP 处理、`kiro/tokens.ts`、`tools/pdf.ts` 和 `tools/pages.ts`。

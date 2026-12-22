@@ -60,6 +60,7 @@ Each chat runs its own `kiro-cli acp --agent-engine v3`. Kiro gets a custom agen
 - Token counts are estimates, corrected with Kiro's measured context after each model call. OpenCode's context view shows the gap to its own rougher per-item estimates, plus Kiro's own prompt, as uncategorized. Credits come in `providerMetadata["kiro-agent"].credits` when Kiro reports them.
 - tok/s reads high on short replies, because Kiro sends text in batches about every 400 ms.
 - PDFs returned by tools become page text (up to 600 pages) plus page images, since Kiro drops PDFs in tool results. At most 100 pages get an image (Kiro's per-request limit), fewer on models with smaller context windows; scanned pages beyond that cannot be read. PDFs attached to a message go to Kiro as they are.
+- Kiro takes at most 30,000 characters per tool result. The plugin splits longer results into pages, and the model asks for the ones it needs. These requests are not shown in OpenCode.
 - Tool calls run one at a time.
 - Every model lists all five effort variants. Kiro ignores levels a model does not support (claude-haiku-4.5, for example, has none); choosing one only delays the start of a chat by about 2 seconds.
 - Going from an effort variant back to none starts a new Kiro session (history is replayed); Kiro cannot return to its default effort.

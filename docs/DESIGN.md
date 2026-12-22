@@ -39,7 +39,7 @@ Code map (`src/`):
 | `kiro/session.ts` | One `kiro-cli acp` process: ACP client, permission policy, cancel, ACP updates → messages |
 | `kiro/query-options.ts`, `kiro/probe.ts`, `kiro/status.ts`, `kiro/io.ts` | Agent config and launch options, `whoami` / `--list-models` probes and status, other `kiro-cli` commands |
 | `kiro/tokens.ts`, `kiro/messages.ts` | Token estimates; the message shapes the template's code reads |
-| `tools/server.ts`, `tools/pending.ts`, `tools/pdf.ts` | MCP tool server, parked tool calls, PDF conversion |
+| `tools/server.ts`, `tools/pending.ts`, `tools/pdf.ts`, `tools/pages.ts` | MCP tool server, parked tool calls, PDF conversion, paging of long results |
 | `language-model/*`, `sync/*` | `doStream` and stream conversion; history sync and checkpoints (from the template) |
 
 ## 3. Design decisions
@@ -59,6 +59,7 @@ Code map (`src/`):
 | Re-check sign-in and the model list on `config.updated` and `provider.updated`, as OpenCode's litellm provider does | OpenCode applies provider settings (including `apiKey`) only after plugins start, so with only an API key the first start may not list models yet |
 | Estimate tokens locally: Kiro's latest measured context plus what was counted since. Claude models use `cl100k_base × 1.611` and others `o200k_base`. Images use an approximate pixel rule | Kiro reports a context measure and credits, not tokens |
 | Convert PDFs in tool results: text for every page (up to 600), page images (1024 px long edge) for a budget of context window / 10,000 (20–100), scanned pages first | Kiro's MCP client drops PDF resources. This matches the Claude API's text-plus-image handling as closely as Kiro's image limit allows |
+| Split a tool result over Kiro's 30,000-character limit into pages of about 26,000. Kiro gets the first with a note, and reads the others with the plugin's own `read_result_page` tool, which never reaches OpenCode. The last 8 long results of a process are kept in memory; after a restart the model is told to run the original tool again | Kiro would cut the result to its first and last 500 characters. OpenCode already allowed and ran the original tool, so more of the same result needs no new permission |
 | Delete Kiro sessions that are no longer needed: helper sessions, sessions OpenCode deletes, sessions replaced after a history change. A failed deletion of a deleted chat's sessions goes to an `orphans` queue, retried at start and after each normal turn. Replaced sessions stay in the chat's record until deleted. Helper sessions are tried once | Kiro keeps sessions until they are deleted; deletion can fail when offline or signed out |
 | OpenCode instructions go in `<system-instructions>` before a Kiro session's first prompt, and are resent only when they change | Kiro's system prompt cannot be replaced, and the agent file is shared by all chats |
 
@@ -67,6 +68,7 @@ Code map (`src/`):
 - By default, `session/load` of an unknown ID does not fail: Kiro creates an empty session with that ID. The plugin sends `_meta.kiro.requireExisting: true`, which makes Kiro return a "not found" error instead. As a fallback it also counts replayed updates, since a session with content replays its history before the load response and an empty one replays nothing.
 - Replayed updates arrive before the load response and carry `_meta.kiro.replay: true`. The SDK's router drops them, so the plugin reads the context measure from them in its client-level `session/update` handler.
 - Kiro's MCP client almost always drops PDF resources in tool results. PDFs sent in the prompt are read natively (about 2.3k tokens per page, scanned pages included).
+- A tool result with 30,000 or more characters of text, all blocks together, reaches the model as its first and last 500 characters. Kiro saves the full text under `~/.kiro/sessions/`. Splitting it into blocks, embedding it as a resource or sending size hints in `_meta` does not change this.
 - Kiro keeps at most 100 images per request, across the whole conversation. Beyond that it drops the oldest, without an error.
 - Kiro sends text in batches about every 400 ms.
 - `kiro-cli chat --delete-session` on a missing session prints `chat session <id> not found` and exits non-zero. A signed-out kiro-cli prints "Not logged in" instead.
@@ -110,8 +112,8 @@ In a four-turn claude-haiku-5.5 chat (short replies, a 600-word story, a text fi
 
 ## 8. Tests
 
-`test/e2e/run-e2e.sh` runs `opencode run --standalone` against real Kiro. It covers plain replies, read and write tools, several tools in one turn, continuing in a new process, a tool denied by OpenCode's permission rules, an effort variant, a project that tries to replace the plugin's Kiro agent, and process cleanup. `test/e2e/run-api-tests.sh` drives a private `opencode serve` over HTTP. It covers cancelling mid-reply and during a permission prompt, late approval, image and PDF tool results, a 120-page PDF both as a tool result and as an attachment, messages added while a tool waits, parallel chats, resume after a crash, token and tok/s metadata, and session deletion. Both delete all OpenCode and Kiro sessions in the test folders when they finish.
+`test/e2e/run-e2e.sh` runs `opencode run --standalone` against real Kiro. It covers plain replies, read and write tools, several tools in one turn, continuing in a new process, a tool denied by OpenCode's permission rules, an effort variant, a project that tries to replace the plugin's Kiro agent, and process cleanup. `test/e2e/run-api-tests.sh` drives a private `opencode serve` over HTTP. It covers cancelling mid-reply and during a permission prompt, late approval, image and PDF tool results, a 120-page PDF both as a tool result and as an attachment, messages added while a tool waits, parallel chats, resume after a crash, token and tok/s metadata, session deletion, and tool results over Kiro's size limit. Both delete all OpenCode and Kiro sessions in the test folders when they finish.
 
 ## 9. Provenance
 
-Most of `src/` is copied from OpenCode v2.6.6's Claude Agent provider (`packages/core/src/plugin/provider/claude-agent/` in https://github.com/anomalyco/opencode; the files were copied from dev commit b7df6670, where they match the release). Each copied file names its source in its header; section 3 lists what differs. Kiro-only glue lives in its own files: `kiro/messages.ts` (message shapes the template expects), the ACP handling in `kiro/session.ts`, `kiro/tokens.ts` and `tools/pdf.ts`.
+Most of `src/` is copied from OpenCode v2.6.6's Claude Agent provider (`packages/core/src/plugin/provider/claude-agent/` in https://github.com/anomalyco/opencode; the files were copied from dev commit b7df6670, where they match the release). Each copied file names its source in its header; section 3 lists what differs. Kiro-only glue lives in its own files: `kiro/messages.ts` (message shapes the template expects), the ACP handling in `kiro/session.ts`, `kiro/tokens.ts`, `tools/pdf.ts` and `tools/pages.ts`.
