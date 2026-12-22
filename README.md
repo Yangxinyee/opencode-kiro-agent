@@ -12,14 +12,11 @@ It is OpenCode's built-in Claude Agent provider (OpenCode v2.6.6) adapted to Kir
 
 ## Install
 
-OpenCode loads plugins from `~/.config/opencode/plugins/`:
-
 ```bash
-git clone https://github.com/Yangxinyee/opencode-kiro-agent.git ~/.config/opencode/plugins/kiro-agent
-cd ~/.config/opencode/plugins/kiro-agent && npm install
+opencode plugin add github:Yangxinyee/opencode-kiro-agent
 ```
 
-Run `npm install` on each machine; `@napi-rs/canvas` has a native binary per platform.
+This adds the plugin to your global OpenCode config. Run it on every machine where OpenCode runs, including SSH hosts. `opencode plugin update` installs newer versions.
 
 ## Sign in
 
