@@ -15,7 +15,7 @@ Use [Kiro](https://kiro.dev) models in [OpenCode](https://opencode.ai). The plug
 
 It is OpenCode's built-in Claude Agent provider (OpenCode v2.6.6) adapted to Kiro. Design notes: [docs/DESIGN.md](docs/DESIGN.md).
 
-> This is an unofficial project. It is not built by the OpenCode team and is not affiliated with them. It is also not an official Kiro or AWS product.
+> This is an unofficial project. It is not built by the OpenCode team and is not affiliated with them. It is also not an official Kiro or AWS product. Names and logos are trademarks of their owners.
 
 ## Requirements
 
