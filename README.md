@@ -68,7 +68,7 @@ Each chat runs its own `kiro-cli acp --agent-engine v3`. Kiro gets a custom agen
 
 ## Related project
 
-[opencode-kiro](https://github.com/NachoFLizaur/opencode-kiro) also runs Kiro in OpenCode over ACP, with sign-in from OpenCode's connect dialog and credits in the TUI. It uses Kiro's v2 engine and targets OpenCode 2.0; this plugin uses the v3 engine and targets OpenCode 2.6.
+[opencode-kiro](https://github.com/NachoFLizaur/opencode-kiro) also runs Kiro in OpenCode over ACP, with sign-in from OpenCode's connect dialog and credits in the TUI. This plugin instead adapts OpenCode's built-in Claude Agent provider to Kiro.
 
 ## Testing
 
